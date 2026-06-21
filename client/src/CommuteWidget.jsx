@@ -1,4 +1,3 @@
-import React from 'react';
 import { MapPin, Building, Clock, ArrowRight } from 'lucide-react';
 import axios from 'axios';
 
@@ -44,14 +43,14 @@ export default function CommuteWidget({
   const distanceText = result && (typeof result.distance === 'object' ? result.distance?.text : result.distance);
 
   return (
-    <div className="w-full bg-white border border-slate-200/60 rounded-md p-6 md:p-8 shadow-md relative">
+    <div className="w-full bg-slate-900 border border-slate-700/60 rounded-md p-6 md:p-8 shadow-md relative">
       
       <div className="flex items-center gap-2 mb-6">
-        <div className="p-1.5 bg-blue-50 border border-blue-100 rounded-md text-blue-600">
+        <div className="p-1.5 bg-blue-500/10 border border-blue-100 rounded-md text-blue-600">
           <Clock className="w-5 h-5" />
         </div>
         <div>
-          <h2 className="text-lg font-bold text-slate-900">Your Daily Commute</h2>
+          <h2 className="text-lg font-bold text-white">Your Daily Commute</h2>
           <p className="text-xs text-slate-500 font-medium">Estimate travel time and distance to your office</p>
         </div>
       </div>
@@ -59,9 +58,9 @@ export default function CommuteWidget({
       <form onSubmit={handleCalculate} className="space-y-4">
         {/* Property Location Input */}
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-slate-600 block">Property Address</label>
+          <label className="text-xs font-semibold text-slate-500 block">Property Address</label>
           <div className="relative flex items-center">
-            <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+            <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
               <MapPin className="w-4.5 h-4.5" />
             </div>
             <input
@@ -69,16 +68,16 @@ export default function CommuteWidget({
               value={origin}
               onChange={(e) => setOrigin(e.target.value)}
               placeholder="e.g. Koramangala, Bangalore"
-              className="w-full bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 rounded-md py-3 pl-11 pr-4 text-slate-800 placeholder-slate-400 focus:outline-none transition-all duration-300 text-sm"
+              className="w-full bg-slate-900 border border-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 rounded-md py-3 pl-11 pr-4 text-slate-200 placeholder-slate-400 focus:outline-none transition-all duration-300 text-sm"
             />
           </div>
         </div>
 
         {/* Office Location Input */}
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-slate-600 block">Office Address</label>
+          <label className="text-xs font-semibold text-slate-500 block">Office Address</label>
           <div className="relative flex items-center">
-            <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+            <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
               <Building className="w-4.5 h-4.5" />
             </div>
             <input
@@ -86,7 +85,7 @@ export default function CommuteWidget({
               value={destination}
               onChange={(e) => setDestination(e.target.value)}
               placeholder="e.g. Manyata Tech Park, Bangalore"
-              className="w-full bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 rounded-md py-3 pl-11 pr-4 text-slate-800 placeholder-slate-400 focus:outline-none transition-all duration-300 text-sm"
+              className="w-full bg-slate-900 border border-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 rounded-md py-3 pl-11 pr-4 text-slate-200 placeholder-slate-400 focus:outline-none transition-all duration-300 text-sm"
             />
           </div>
         </div>
@@ -115,7 +114,7 @@ export default function CommuteWidget({
 
       {/* Error Message */}
       {error && (
-        <div className="mt-4 p-3 bg-rose-50 border border-rose-200 rounded-md text-rose-800 text-xs flex items-center gap-2 animate-in fade-in duration-300">
+        <div className="mt-4 p-3 bg-rose-500/10 border border-rose-500/20 rounded-md text-rose-400 text-xs flex items-center gap-2 animate-in fade-in duration-300">
           <span className="w-1.5 h-1.5 rounded-full bg-rose-600 animate-pulse shrink-0" />
           <span>{error}</span>
         </div>
@@ -123,7 +122,7 @@ export default function CommuteWidget({
 
       {/* Results Display */}
       {result && (
-        <div className="mt-6 p-5 bg-slate-50 border border-slate-200/80 rounded-md relative overflow-hidden animate-in fade-in slide-in-from-top-4 duration-300">
+        <div className="mt-6 p-5 bg-slate-800 border border-slate-700/80 rounded-md relative overflow-hidden animate-in fade-in slide-in-from-top-4 duration-300">
           <div className="grid grid-cols-2 gap-4">
             {/* Travel Duration */}
             <div className="space-y-1">
@@ -131,7 +130,7 @@ export default function CommuteWidget({
                 <Clock className="w-3.5 h-3.5 text-blue-600" />
                 Travel Time
               </div>
-              <p className="text-xl font-extrabold text-slate-900">
+              <p className="text-xl font-extrabold text-white">
                 {durationText}
               </p>
             </div>
@@ -142,14 +141,14 @@ export default function CommuteWidget({
                 <MapPin className="w-3.5 h-3.5 text-blue-600" />
                 Distance
               </div>
-              <p className="text-xl font-extrabold text-slate-900">
+              <p className="text-xl font-extrabold text-white">
                 {distanceText}
               </p>
             </div>
           </div>
 
           {result.is_mock_data && (
-            <div className="mt-4 pt-3 border-t border-slate-200 text-[10px] text-slate-400 flex items-center justify-between">
+            <div className="mt-4 pt-3 border-t border-slate-700 text-[10px] text-slate-500 flex items-center justify-between">
               <span>⚠️ Estimated values (offline)</span>
               <span className="italic">Standard estimate</span>
             </div>

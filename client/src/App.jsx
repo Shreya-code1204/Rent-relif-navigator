@@ -1,8 +1,14 @@
-import React, { useState } from 'react';
-import { Building2, Sparkles, ShieldCheck, ArrowRight, MapPin, Building, ClipboardList, TrendingDown, TrendingUp, CircleAlert, CheckCircle2 } from 'lucide-react';
+import { useState } from 'react';
+import { Building2, Sparkles, MapPin, ClipboardList, TrendingDown, TrendingUp, CircleAlert, CheckCircle2 } from 'lucide-react';
 import axios from 'axios';
 import CommuteWidget from './CommuteWidget.jsx';
 import CostBreakdown from './CostBreakdown.jsx';
+import ScamRiskCard from './ScamRiskCard.jsx';
+import AnimatedHeading from './AnimatedHeading.jsx';
+import FadeIn from './FadeIn.jsx';
+import { HoverEffect } from './ui/card-hover-effect.jsx';
+import NearbyListingsCard from './NearbyListingsCard.jsx';
+import OwnerDetailsCard from './OwnerDetailsCard.jsx';
 
 function App() {
   // Input parameters (Left Column)
@@ -31,6 +37,22 @@ function App() {
   const [analyzeLoading, setAnalyzeLoading] = useState(false);
   const [analyzeError, setAnalyzeError] = useState('');
   const [analyzeResult, setAnalyzeResult] = useState(null);
+
+  // Scam Detection states
+  const [listingText, setListingText] = useState('');
+  const [scamLoading, setScamLoading] = useState(false);
+  const [scamResult, setScamResult] = useState(null);
+  const [scamError, setScamError] = useState('');
+
+  // Nearby Search states
+  const [nearbyResults, setNearbyResults] = useState(null);
+  const [nearbyLoading, setNearbyLoading] = useState(false);
+  const [nearbyError, setNearbyError] = useState('');
+  const [searchRadius, setSearchRadius] = useState(5);
+
+  // Owner Details states
+  const [ownerDetails, setOwnerDetails] = useState(null);
+  const [ownerLoading, setOwnerLoading] = useState(false);
 
   // Handle URL Scrape & Autofill
   const handleScrape = async (e) => {
@@ -123,10 +145,101 @@ function App() {
     }
   };
 
+  // Handle Scam Detection
+  const handleAnalyzeScam = async () => {
+    setScamError('');
+    setScamResult(null);
+
+    if (!listingText.trim()) {
+      setScamError('Please provide the listing text description.');
+      return;
+    }
+
+    const activeNeighborhood = isCustomLoc ? customNeighborhood : neighborhood;
+
+    if (!activeNeighborhood.trim()) {
+      setScamError('Please provide a property neighborhood/locality first.');
+      return;
+    }
+
+    setScamLoading(true);
+    try {
+      const response = await axios.post('/api/scam-detect', {
+        listing_text: listingText,
+        neighborhood: activeNeighborhood,
+        rent_asked: rentAsked,
+        bhk_type: bhkType
+      });
+      setScamResult(response.data);
+    } catch (err) {
+      console.error(err);
+      setScamError(
+        err.response?.data?.error || 
+        'Could not analyze scam risk. Make sure backend is running.'
+      );
+    } finally {
+      setScamLoading(false);
+    }
+  };
+
+  // Handle Nearby Search
+  const handleNearbySearch = async () => {
+    setNearbyError('');
+    setNearbyResults(null);
+
+    const activeNeighborhood = isCustomLoc ? customNeighborhood : neighborhood;
+
+    if (!activeNeighborhood.trim()) {
+      setNearbyError('Please provide a property neighborhood/locality first.');
+      return;
+    }
+
+    setNearbyLoading(true);
+    try {
+      const response = await axios.post('/api/nearby-listings', {
+        neighborhood: activeNeighborhood,
+        bhk_type: bhkType,
+        radius_km: searchRadius
+      });
+      setNearbyResults(response.data);
+    } catch (err) {
+      console.error(err);
+      setNearbyError(
+        err.response?.data?.error || 
+        'Could not fetch nearby listings. Make sure backend is running.'
+      );
+    } finally {
+      setNearbyLoading(false);
+    }
+  };
+
+  // Handle View Owner Details
+  const handleViewOwner = async (url) => {
+    setOwnerDetails(null);
+    setOwnerLoading(true);
+    
+    // Scroll to the bottom to show the owner card if it's not in view
+    setTimeout(() => {
+      document.getElementById('owner-details-section')?.scrollIntoView({ behavior: 'smooth' });
+    }, 100);
+
+    try {
+      const response = await axios.post('/api/owner-details', { url });
+      setOwnerDetails(response.data);
+    } catch (err) {
+      console.error(err);
+      setOwnerDetails({
+        error: err.response?.data?.error || 'Failed to extract owner details.'
+      });
+    } finally {
+      setOwnerLoading(false);
+    }
+  };
+
   const getScoreColor = (score) => {
-    if (score >= 75) return 'text-emerald-700 border-emerald-250 bg-emerald-50';
-    if (score >= 50) return 'text-amber-700 border-amber-250 bg-amber-50';
-    return 'text-rose-700 border-rose-250 bg-rose-50';
+    if (score >= 75) return 'text-emerald-400 border-emerald-500/20 bg-emerald-500/10';
+    if (score >= 50) return 'text-amber-400 border-amber-500/20 bg-amber-500/10';
+    return 'text-rose-400 border-rose-500/20 bg-rose-500/10';
   };
 
   const formatCurrency = (val) => {
@@ -138,335 +251,430 @@ function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans relative">
-      {/* Header */}
-      <header className="border-b border-slate-200/80 bg-white/90 backdrop-blur-md sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="p-2 bg-gradient-to-tr from-blue-600 to-sky-500 rounded-md shadow-md shadow-blue-500/10">
-              <Building2 className="w-5 h-5 text-white" />
-            </div>
-            <span className="text-xl font-extrabold text-slate-900 tracking-tight">
-              RentRelief <span className="text-blue-600 font-medium">Navigator</span>
-            </span>
-          </div>
-          <div className="flex items-center gap-4 text-sm text-slate-600">
-            <span className="flex items-center gap-1 font-medium">
-              <ShieldCheck className="w-4 h-4 text-blue-600" />
-              Verified Calculations
-            </span>
-          </div>
-        </div>
-      </header>
+    <div className="bg-slate-950 text-slate-200 flex flex-col font-sans relative w-full overflow-x-hidden">
+      
+      {/* Hero Section */}
+      <div className="relative min-h-screen flex flex-col w-full bg-black">
+        {/* Video Background */}
+        <video
+          autoPlay
+          muted
+          playsInline
+          className="absolute inset-0 w-full h-full object-cover z-0"
+          src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260403_050628_c4e32401-fab4-4a27-b7a8-6e9291cd5959.mp4"
+        />
 
-      {/* Main Workspace Layout */}
-      <main className="flex-1 max-w-7xl mx-auto px-6 py-10 w-full flex flex-col gap-8">
-        
-        {/* Title Block */}
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-blue-100 bg-blue-50 text-blue-700 text-xs font-semibold uppercase tracking-wider mb-1">
-            <Sparkles className="w-3.5 h-3.5 text-blue-600" /> Rent & Commute Estimator
-          </div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
-            Find Your Next Property Value
-          </h1>
-          <p className="text-slate-500 text-sm max-w-2xl">
-            Import property details directly from listing links, check local neighborhood averages, and estimate commute times to your office.
-          </p>
+        {/* Navbar */}
+        <div className="relative z-10 px-6 md:px-12 lg:px-16 pt-6">
+          <nav className="liquid-glass rounded-xl px-4 py-3 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="text-2xl font-semibold tracking-tight text-white flex items-center gap-2">
+                <Building2 className="w-6 h-6 text-white" />
+                RentRelief <span className="text-white/70 font-medium">Navigator</span>
+              </span>
+            </div>
+            <div className="hidden md:flex items-center gap-8 text-sm text-white/90">
+              <span className="flex items-center gap-1 font-medium hover:text-gray-300 transition-colors cursor-pointer" onClick={() => document.getElementById('workspace')?.scrollIntoView({ behavior: 'smooth' })}>
+                Analyzer
+              </span>
+              <span className="flex items-center gap-1 font-medium hover:text-gray-300 transition-colors cursor-pointer" onClick={() => document.getElementById('workspace')?.scrollIntoView({ behavior: 'smooth' })}>
+                Commute
+              </span>
+              <span className="flex items-center gap-1 font-medium hover:text-gray-300 transition-colors cursor-pointer" onClick={() => document.getElementById('workspace')?.scrollIntoView({ behavior: 'smooth' })}>
+                Safety
+              </span>
+            </div>
+            <button 
+              onClick={() => document.getElementById('workspace')?.scrollIntoView({ behavior: 'smooth' })}
+              className="bg-white text-black px-6 py-2 rounded-lg text-sm font-medium hover:bg-gray-100 transition-colors cursor-pointer"
+            >
+              Start Analysis
+            </button>
+          </nav>
         </div>
 
-        {/* Top Section: URL input bar */}
-        <div className="w-full bg-white border border-slate-200 rounded-md p-6 shadow-sm">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-            <div className="flex items-center gap-3 shrink-0">
-              <div className="p-2.5 bg-blue-50 border border-blue-100 text-blue-600 rounded-md">
-                <Sparkles className="w-5 h-5 animate-pulse" />
-              </div>
-              <div>
-                <h2 className="text-base font-extrabold text-slate-900">Check a Property</h2>
-                <p className="text-xs text-slate-500 max-w-[280px] md:max-w-sm leading-relaxed">
-                  Paste a link from 99acres, MagicBricks, or Housing.com to instantly analyze the real cost.
-                </p>
-              </div>
-            </div>
-            
-            <form onSubmit={handleScrape} className="flex-1 w-full flex gap-3">
-              <input
-                type="text"
-                value={scrapingUrl}
-                onChange={(e) => setScrapingUrl(e.target.value)}
-                placeholder="Paste property listing URL..."
-                className="flex-1 bg-white border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 rounded-md py-3.5 px-5 text-slate-800 placeholder-slate-400 focus:outline-none transition-all duration-300 text-sm shadow-sm"
+        {/* Hero Content */}
+        <div className="relative z-10 px-6 md:px-12 lg:px-16 flex-1 flex flex-col justify-end pb-12 lg:pb-16">
+          <div className="lg:grid lg:grid-cols-2 lg:items-end gap-8">
+            <div>
+              <AnimatedHeading 
+                text={"Find Your Next\nProperty Value."}
+                className="text-white text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-normal mb-4 leading-tight"
               />
-              <button
-                type="submit"
-                disabled={scraping}
-                className="px-6 py-3.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-md transition-all duration-200 flex items-center justify-center gap-1.5 disabled:opacity-75 disabled:cursor-not-allowed shadow-sm hover:shadow-md cursor-pointer shrink-0 min-w-[160px]"
-              >
-                {scraping ? (
-                  <>
-                    <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                    </svg>
-                    Importing...
-                  </>
-                ) : (
-                  'Import Listing'
-                )}
-              </button>
-            </form>
+              <FadeIn delay={800} duration={1000}>
+                <p className="text-base md:text-lg text-gray-300 mb-6 max-w-xl">
+                  Import property details, analyze market rates, check scam risks, and estimate commute times in seconds.
+                </p>
+              </FadeIn>
+              <FadeIn delay={1200} duration={1000}>
+                <div className="flex flex-wrap gap-4">
+                  <button 
+                    onClick={() => document.getElementById('workspace')?.scrollIntoView({ behavior: 'smooth' })}
+                    className="bg-white text-black px-8 py-3 rounded-lg font-medium hover:bg-gray-100 transition-colors cursor-pointer"
+                  >
+                    Start a Check
+                  </button>
+                  <button 
+                    onClick={() => document.getElementById('workspace')?.scrollIntoView({ behavior: 'smooth' })}
+                    className="liquid-glass border border-white/20 text-white px-8 py-3 rounded-lg font-medium hover:bg-white hover:text-black transition-colors duration-300 cursor-pointer"
+                  >
+                    Explore Features
+                  </button>
+                </div>
+              </FadeIn>
+            </div>
+            <div className="flex items-end justify-start lg:justify-end mt-8 lg:mt-0">
+              <FadeIn delay={1400} duration={1000}>
+                <div className="liquid-glass border border-white/20 px-6 py-3 rounded-xl">
+                  <span className="text-white text-lg md:text-xl lg:text-2xl font-light">
+                    Analyze. Verify. Commute.
+                  </span>
+                </div>
+              </FadeIn>
+            </div>
           </div>
+        </div>
+      </div>
+
+      {/* Dark-to-Light Transition */}
+      <div className="w-full h-24 bg-gradient-to-b from-black to-slate-950" />
+
+      {/* Main Workspace */}
+      <div className="bg-slate-950">
+        <main id="workspace" className="max-w-7xl mx-auto px-6 md:px-12 lg:px-16 pb-20 w-full flex flex-col gap-12">
+
+          {/* Section Heading */}
+          <div className="text-center pt-4">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-blue-500/30 bg-blue-500/10 text-blue-400 text-xs font-semibold uppercase tracking-wider mb-3">
+              <Sparkles className="w-3.5 h-3.5" /> Rent & Commute Estimator
+            </span>
+            <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
+              Your Rental Analysis Workspace
+            </h2>
+            <p className="text-slate-400 text-sm mt-2 max-w-xl mx-auto">
+              Import listings, compare market rates, check scam risks, and estimate your daily commute — all in one place.
+            </p>
+          </div>
+
+          {/* URL Import Bar */}
+          <HoverEffect className="columns-1 lg:columns-1 mb-6" items={[{
+            id: 'import',
+            content: (
+              <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+                <div className="flex items-center gap-3 shrink-0">
+                  <div className="p-2.5 bg-blue-500/10 border border-blue-500/20 text-blue-400 rounded-lg">
+                    <Sparkles className="w-5 h-5 animate-pulse" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold text-white">Check a Property</h2>
+                    <p className="text-xs text-slate-400 max-w-[280px] md:max-w-sm leading-relaxed">
+                      Paste a link from 99acres, MagicBricks, or Housing.com to instantly analyze the real cost.
+                    </p>
+                  </div>
+                </div>
+                
+                <form onSubmit={handleScrape} className="flex-1 w-full flex gap-3">
+                  <input
+                    type="text"
+                    value={scrapingUrl}
+                    onChange={(e) => setScrapingUrl(e.target.value)}
+                    placeholder="Paste property listing URL..."
+                    className="flex-1 bg-slate-800 border border-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 rounded-lg py-3.5 px-5 text-slate-200 placeholder-slate-500 focus:outline-none transition-all duration-300 text-sm"
+                  />
+                  <button
+                    type="submit"
+                    disabled={scraping}
+                    className="px-6 py-3.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition-all duration-200 flex items-center justify-center gap-1.5 disabled:opacity-75 disabled:cursor-not-allowed shadow-sm hover:shadow-md cursor-pointer shrink-0 min-w-[160px]"
+                  >
+                    {scraping ? (
+                      <>
+                        <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                        </svg>
+                        Importing...
+                      </>
+                    ) : (
+                      'Import Listing'
+                    )}
+                  </button>
+                </form>
+              </div>
+            )
+          }]} />
 
           {/* Scraper Messages */}
           {scrapeSuccessMsg && (
-            <div className="mt-4 p-3 bg-emerald-50 border border-emerald-200 rounded-md text-emerald-800 text-xs flex items-center gap-2 animate-in fade-in duration-300">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <div className="mt-4 mb-6 p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-lg text-emerald-400 text-xs flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
               <span className="font-medium">{scrapeSuccessMsg}</span>
             </div>
           )}
 
           {scrapeError && (
-            <div className="mt-4 p-3 bg-rose-50 border border-rose-200 rounded-md text-rose-800 text-xs flex items-center gap-2 animate-in fade-in duration-300">
-              <CircleAlert className="w-4 h-4 text-rose-600 shrink-0" />
+            <div className="mt-4 mb-6 p-3 bg-rose-500/10 border border-rose-500/20 rounded-lg text-rose-400 text-xs flex items-center gap-2">
+              <CircleAlert className="w-4 h-4 text-rose-500 shrink-0" />
               <span className="font-medium">{scrapeError}</span>
             </div>
           )}
-        </div>
 
-        {/* Workspace Columns (Split below URL bar) */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start w-full">
-          
-          {/* LEFT COLUMN: Extracted Property Data Form & calculated Fair Rent Score */}
-          <div className="flex flex-col gap-6">
-            
-            {/* Input Form Card */}
-            <div className="bg-white border border-slate-200/60 rounded-md p-6 md:p-8 shadow-md">
-              
-              <div className="flex items-center gap-2 mb-6">
-                <div className="p-1.5 bg-blue-50 border border-blue-100 rounded-md text-blue-600">
-                  <ClipboardList className="w-5 h-5" />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-slate-900">Property Details</h2>
-                  <p className="text-xs text-slate-500 font-medium">Verify the pricing and location details for the property</p>
-                </div>
-              </div>
-
-              <form onSubmit={handleAnalyzeRent} className="space-y-4">
-                {/* Locality Input */}
-                <div className="space-y-1.5">
-                  <div className="flex justify-between items-center">
-                    <label className="text-xs font-semibold text-slate-600">Neighborhood</label>
-                    <button
-                      type="button"
-                      onClick={() => setIsCustomLoc(!isCustomLoc)}
-                      className="text-[10px] text-blue-600 hover:text-blue-700 font-bold transition-colors cursor-pointer"
-                    >
-                      {isCustomLoc ? 'Choose from list' : 'Enter custom address'}
-                    </button>
-                  </div>
-                  {isCustomLoc ? (
-                    <div className="relative">
-                      <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
-                        <MapPin className="w-4 h-4" />
-                      </div>
-                      <input
-                        type="text"
-                        value={customNeighborhood}
-                        onChange={(e) => {
-                          setCustomNeighborhood(e.target.value);
-                          setCommuteOrigin(e.target.value); // Sync with Commute origin property
-                        }}
-                        placeholder="e.g. Whitefield"
-                        className="w-full bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 rounded-md py-2.5 pl-10 pr-4 text-slate-800 placeholder-slate-400 focus:outline-none transition-all duration-300 text-sm"
-                      />
+          {/* Tool Cards Grid */}
+          <HoverEffect items={[
+            {
+              id: 'property-details',
+              content: (
+                <>
+                  <div className="flex items-center gap-2 mb-6">
+                    <div className="p-1.5 bg-blue-500/10 border border-blue-500/20 rounded-lg text-blue-500">
+                      <ClipboardList className="w-5 h-5" />
                     </div>
-                  ) : (
-                    <div className="relative">
-                      <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
-                        <MapPin className="w-4 h-4" />
+                    <div>
+                      <h2 className="text-lg font-bold text-white">Property Details</h2>
+                      <p className="text-xs text-slate-400 font-medium">Verify the pricing and location details for the property</p>
+                    </div>
+                  </div>
+
+                  <form onSubmit={handleAnalyzeRent} className="space-y-4">
+                    {/* Locality Input */}
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between items-center">
+                        <label className="text-xs font-semibold text-slate-400">Neighborhood</label>
+                        <button
+                          type="button"
+                          onClick={() => setIsCustomLoc(!isCustomLoc)}
+                          className="text-[10px] text-blue-400 hover:text-blue-300 font-bold transition-colors cursor-pointer"
+                        >
+                          {isCustomLoc ? 'Choose from list' : 'Enter custom address'}
+                        </button>
                       </div>
-                      <select
-                        value={neighborhood}
-                        onChange={(e) => {
-                          setNeighborhood(e.target.value);
-                          setCommuteOrigin(e.target.value); // Sync with Commute origin property
-                        }}
-                        className="w-full bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 rounded-md py-2.5 pl-10 pr-4 text-slate-800 focus:outline-none transition-all duration-300 text-sm cursor-pointer"
-                      >
-                        <option value="Koramangala">Koramangala</option>
-                        <option value="Indiranagar">Indiranagar</option>
-                        <option value="HSR Layout">HSR Layout</option>
-                      </select>
+                      {isCustomLoc ? (
+                        <div className="relative">
+                          <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
+                            <MapPin className="w-4 h-4" />
+                          </div>
+                          <input
+                            type="text"
+                            value={customNeighborhood}
+                            onChange={(e) => {
+                              setCustomNeighborhood(e.target.value);
+                              setCommuteOrigin(e.target.value);
+                            }}
+                            placeholder="e.g. Whitefield"
+                            className="w-full bg-slate-800 border border-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 rounded-lg py-2.5 pl-10 pr-4 text-slate-200 placeholder-slate-500 focus:outline-none transition-all duration-300 text-sm"
+                          />
+                        </div>
+                      ) : (
+                        <div className="relative">
+                          <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
+                            <MapPin className="w-4 h-4" />
+                          </div>
+                          <select
+                            value={neighborhood}
+                            onChange={(e) => {
+                              setNeighborhood(e.target.value);
+                              setCommuteOrigin(e.target.value);
+                            }}
+                            className="w-full bg-slate-800 border border-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 rounded-lg py-2.5 pl-10 pr-4 text-slate-200 focus:outline-none transition-all duration-300 text-sm cursor-pointer"
+                          >
+                            <option value="Koramangala">Koramangala</option>
+                            <option value="Indiranagar">Indiranagar</option>
+                            <option value="HSR Layout">HSR Layout</option>
+                          </select>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* BHK & Rent */}
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-slate-400">BHK</label>
+                        <select
+                          value={bhkType}
+                          onChange={(e) => setBhkType(e.target.value)}
+                          className="w-full bg-slate-800 border border-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 rounded-lg py-2.5 px-3 text-slate-200 focus:outline-none transition-all duration-300 text-sm cursor-pointer"
+                        >
+                          <option value="1BHK">1 BHK</option>
+                          <option value="2BHK">2 BHK</option>
+                          <option value="3BHK">3 BHK</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-slate-400">Monthly Rent (₹)</label>
+                        <input
+                          type="number"
+                          value={rentAsked}
+                          onChange={(e) => setRentAsked(Number(e.target.value))}
+                          className="w-full bg-slate-800 border border-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 rounded-lg py-2.5 px-3 text-slate-200 focus:outline-none transition-all duration-300 text-sm"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Deposit & Brokerage */}
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-slate-400">Security Deposit (₹)</label>
+                        <input
+                          type="number"
+                          value={deposit}
+                          onChange={(e) => setDeposit(Number(e.target.value))}
+                          className="w-full bg-slate-800 border border-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 rounded-lg py-2.5 px-3 text-slate-200 focus:outline-none transition-all duration-300 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-slate-400">Brokerage Fee (₹)</label>
+                        <input
+                          type="number"
+                          value={brokerage}
+                          onChange={(e) => setBrokerage(Number(e.target.value))}
+                          className="w-full bg-slate-800 border border-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 rounded-lg py-2.5 px-3 text-slate-200 focus:outline-none transition-all duration-300 text-sm"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={analyzeLoading}
+                      className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition-all duration-200 flex items-center justify-center gap-1.5 shadow-sm hover:shadow-md cursor-pointer text-sm"
+                    >
+                      {analyzeLoading ? 'Calculating Score...' : 'Calculate Fair Rent Score'}
+                    </button>
+                  </form>
+
+                  {analyzeError && (
+                    <div className="mt-4 p-3 bg-rose-500/10 border border-rose-500/20 rounded-lg text-rose-400 text-xs flex items-center gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse shrink-0" />
+                      <span>{analyzeError}</span>
                     </div>
                   )}
-                </div>
-
-                {/* BHK & Rent */}
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-600">BHK</label>
-                    <select
-                      value={bhkType}
-                      onChange={(e) => setBhkType(e.target.value)}
-                      className="w-full bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 rounded-md py-2.5 px-3 text-slate-800 focus:outline-none transition-all duration-300 text-sm cursor-pointer"
-                    >
-                      <option value="1BHK">1 BHK</option>
-                      <option value="2BHK">2 BHK</option>
-                      <option value="3BHK">3 BHK</option>
-                    </select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-600">Monthly Rent (₹)</label>
-                    <input
-                      type="number"
-                      value={rentAsked}
-                      onChange={(e) => setRentAsked(Number(e.target.value))}
-                      className="w-full bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 rounded-md py-2.5 px-3 text-slate-800 focus:outline-none transition-all duration-300 text-sm"
-                    />
-                  </div>
-                </div>
-
-                {/* Deposit & Brokerage Fields */}
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-600">Security Deposit (₹)</label>
-                    <input
-                      type="number"
-                      value={deposit}
-                      onChange={(e) => setDeposit(Number(e.target.value))}
-                      className="w-full bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 rounded-md py-2.5 px-3 text-slate-800 focus:outline-none transition-all duration-300 text-sm"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-600">Brokerage Fee (₹)</label>
-                    <input
-                      type="number"
-                      value={brokerage}
-                      onChange={(e) => setBrokerage(Number(e.target.value))}
-                      className="w-full bg-white border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 rounded-md py-2.5 px-3 text-slate-800 focus:outline-none transition-all duration-300 text-sm"
-                    />
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={analyzeLoading}
-                  className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-md transition-all duration-200 flex items-center justify-center gap-1.5 shadow-sm hover:shadow-md cursor-pointer text-sm"
-                >
-                  {analyzeLoading ? 'Calculating Score...' : 'Calculate Fair Rent Score'}
-                </button>
-              </form>
-
-              {analyzeError && (
-                <div className="mt-4 p-3 bg-rose-55 border border-rose-200 rounded-md text-rose-800 text-xs flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-rose-600 animate-pulse shrink-0" />
-                  <span>{analyzeError}</span>
-                </div>
-              )}
-            </div>
-
-            {/* Score & Cost Breakdown Display Card (Renders below forms when calculated) */}
-            {analyzeResult && (
-              <div className="space-y-6 animate-in fade-in slide-in-from-bottom-6 duration-400">
-                {/* Circular Score display card */}
-                <div className="bg-white border border-slate-200 rounded-md p-6 md:p-8 shadow-sm relative overflow-hidden">
+                </>
+              )
+            },
+            ...(analyzeResult ? [
+              {
+                id: 'score',
+                content: (
                   <div className="flex flex-col md:flex-row items-center gap-6">
-                    {/* Visual Circular Gauge */}
+                    {/* Circular Gauge */}
                     <div className="relative w-24 h-24 flex items-center justify-center shrink-0">
                       <svg className="w-full h-full transform -rotate-90">
+                        <circle cx="48" cy="48" r="40" stroke="#1e293b" strokeWidth="7" fill="transparent" />
                         <circle
-                          cx="48"
-                          cy="48"
-                          r="40"
-                          stroke="#f1f5f9"
-                          strokeWidth="7"
-                          fill="transparent"
-                        />
-                        <circle
-                          cx="48"
-                          cy="48"
-                          r="40"
-                          stroke="currentColor"
-                          strokeWidth="7"
-                          fill="transparent"
+                          cx="48" cy="48" r="40"
+                          stroke="currentColor" strokeWidth="7" fill="transparent"
                           strokeDasharray={2 * Math.PI * 40}
                           strokeDashoffset={2 * Math.PI * 40 - (analyzeResult.fair_rent_score / 100) * (2 * Math.PI * 40)}
                           strokeLinecap="round"
                           className={`${
-                            analyzeResult.fair_rent_score >= 75 ? 'text-emerald-500' :
-                            analyzeResult.fair_rent_score >= 50 ? 'text-amber-500' : 'text-rose-500'
+                            analyzeResult.fair_rent_score >= 75 ? 'text-emerald-400' :
+                            analyzeResult.fair_rent_score >= 50 ? 'text-amber-400' : 'text-rose-400'
                           } transition-all duration-1000 ease-out`}
                         />
                       </svg>
                       <div className="absolute flex flex-col items-center">
-                        <span className="text-2xl font-extrabold text-slate-900 leading-none">
-                          {analyzeResult.fair_rent_score}
-                        </span>
+                        <span className="text-2xl font-extrabold text-white leading-none">{analyzeResult.fair_rent_score}</span>
                         <span className="text-[8px] uppercase font-bold text-slate-400 mt-0.5">Score</span>
                       </div>
                     </div>
-
                     {/* Rent Analytics */}
                     <div className="flex-1 space-y-2 text-center md:text-left">
                       <div className="flex items-center justify-center md:justify-start gap-2">
-                        <h3 className="text-base font-extrabold text-slate-900">Value Analysis</h3>
+                        <h3 className="text-base font-extrabold text-white">Value Analysis</h3>
                         <span className={`px-2 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-wide border ${getScoreColor(analyzeResult.fair_rent_score)}`}>
                           {analyzeResult.fair_rent_score >= 75 ? 'Good Deal' :
                            analyzeResult.fair_rent_score >= 50 ? 'Fair Rate' : 'Overpriced'}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500">
-                        Asked Rent: <span className="text-slate-800 font-bold">{formatCurrency(analyzeResult.rent_asked)}</span> (Market Avg: {formatCurrency(analyzeResult.average_rent)})
+                      <p className="text-xs text-slate-400">
+                        Asked Rent: <span className="text-slate-200 font-bold">{formatCurrency(analyzeResult.rent_asked)}</span> (Market Avg: {formatCurrency(analyzeResult.average_rent)})
                       </p>
                       <div className="text-xs font-semibold">
                         {analyzeResult.rent_asked < analyzeResult.average_rent ? (
-                          <div className="flex items-center justify-center md:justify-start gap-1 text-emerald-600">
+                          <div className="flex items-center justify-center md:justify-start gap-1 text-emerald-400">
                             <TrendingDown className="w-3.5 h-3.5" />
                             <span>Saves you {formatCurrency(analyzeResult.average_rent - analyzeResult.rent_asked)}/mo compared to averages.</span>
                           </div>
                         ) : analyzeResult.rent_asked > analyzeResult.average_rent ? (
-                          <div className="flex items-center justify-center md:justify-start gap-1 text-rose-600">
+                          <div className="flex items-center justify-center md:justify-start gap-1 text-rose-400">
                             <TrendingUp className="w-3.5 h-3.5" />
                             <span>Premium of {formatCurrency(analyzeResult.rent_asked - analyzeResult.average_rent)}/mo above averages.</span>
                           </div>
                         ) : (
-                          <span className="text-slate-600">Perfect match with market averages.</span>
+                          <span className="text-slate-400">Perfect match with market averages.</span>
                         )}
                       </div>
                     </div>
                   </div>
+                )
+              },
+              {
+                id: 'cost-breakdown',
+                content: <CostBreakdown baseRent={rentAsked} deposit={deposit} brokerage={brokerage} />
+              }
+            ] : []),
+            {
+              id: 'commute',
+              content: (
+                <CommuteWidget
+                  origin={commuteOrigin}
+                  setOrigin={setCommuteOrigin}
+                  destination={commuteDestination}
+                  setDestination={setCommuteDestination}
+                  result={commuteResult}
+                  setResult={setCommuteResult}
+                  loading={commuteLoading}
+                  setLoading={setCommuteLoading}
+                  error={commuteError}
+                  setError={setCommuteError}
+                />
+              )
+            },
+            {
+              id: 'scam-risk',
+              content: (
+                <ScamRiskCard
+                  listingText={listingText}
+                  setListingText={setListingText}
+                  loading={scamLoading}
+                  result={scamResult}
+                  error={scamError}
+                  onAnalyze={handleAnalyzeScam}
+                />
+              )
+            },
+            {
+              id: 'nearby-listings',
+              content: (
+                <NearbyListingsCard
+                  neighborhood={isCustomLoc ? customNeighborhood : neighborhood}
+                  bhkType={bhkType}
+                  nearbyResults={nearbyResults}
+                  nearbyLoading={nearbyLoading}
+                  nearbyError={nearbyError}
+                  onSearchNearby={handleNearbySearch}
+                  searchRadius={searchRadius}
+                  setSearchRadius={setSearchRadius}
+                  onViewOwner={handleViewOwner}
+                />
+              )
+            },
+            {
+              id: 'owner-details',
+              content: (
+                <div id="owner-details-section" className="h-full">
+                  <OwnerDetailsCard 
+                    ownerDetails={ownerDetails} 
+                    loading={ownerLoading} 
+                  />
                 </div>
+              )
+            }
+          ]} />
 
-                {/* Cost breakdown Pie chart */}
-                <CostBreakdown baseRent={rentAsked} deposit={deposit} brokerage={brokerage} />
-              </div>
-            )}
-          </div>
-
-          {/* RIGHT COLUMN: Houses the CommuteWidget */}
-          <div className="flex flex-col gap-6 w-full">
-            <CommuteWidget
-              origin={commuteOrigin}
-              setOrigin={setCommuteOrigin}
-              destination={commuteDestination}
-              setDestination={setCommuteDestination}
-              result={commuteResult}
-              setResult={setCommuteResult}
-              loading={commuteLoading}
-              setLoading={setCommuteLoading}
-              error={commuteError}
-              setError={setCommuteError}
-            />
-          </div>
-
-        </div>
-
-      </main>
+        </main>
+      </div>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200 bg-white py-8 text-center text-xs text-slate-500 mt-auto shadow-inner">
+      <footer className="bg-slate-950 border-t border-slate-800 py-8 text-center text-xs text-slate-500">
         <p>&copy; {new Date().getFullYear()} RentRelief Navigator. All rights reserved.</p>
       </footer>
     </div>

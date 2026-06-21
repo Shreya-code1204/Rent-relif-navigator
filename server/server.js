@@ -5,6 +5,10 @@ import { supabase } from './supabase.js';
 import puppeteer from 'puppeteer';
 import { load } from 'cheerio';
 import { Client as GoogleMapsClient } from '@googlemaps/google-maps-services-js';
+import axios from 'axios';
+import { analyzeScamRisk } from './scamDetection.js';
+import { findNearbyAreas, scrapeListingsForArea, scrapeOwnerDetails, generateMockListings } from './nearbySearch.js';
+import { logNearbySearch, logScrapedListing, logBenchmark } from './supabaseClient.js';
 
 const googleMapsClient = new GoogleMapsClient({});
 
@@ -112,15 +116,20 @@ app.post('/api/analyze', async (req, res) => {
 
     fairRentScore = Math.min(100, Math.max(0, fairRentScore));
 
-    return res.status(200).json({
+    const results = {
       neighborhood,
       bhk_type,
       rent_asked: rentAskedNum,
       average_rent: avgRent,
       fair_rent_score: fairRentScore,
-      is_mock_data: isPlaceholder || dbError || !process.env.SUPABASE_URL,
-      message: dbError ? `Using fallback local mock benchmarks. DB error: ${dbError.message}` : undefined
-    });
+      is_mock_data: isPlaceholder || dbError || !process.env.SUPABASE_URL
+    };
+
+    // Log the benchmark to Supabase
+    logBenchmark(bhk_type, neighborhood, avgRent, fairRentScore, 0, fairRentScore)
+      .catch(e => console.error(e));
+
+    return res.status(200).json(results);
 
   } catch (err) {
     console.error('Analysis endpoint error:', err);
@@ -147,31 +156,38 @@ app.post('/api/commute', async (req, res) => {
 
     if (!isMock) {
       try {
-        const response = await googleMapsClient.distancematrix({
-          params: {
-            origins: [origin],
-            destinations: [destination],
-            mode: 'transit',
-            key: apiKey
+        const response = await axios.post(
+          'https://routes.googleapis.com/directions/v2:computeRoutes',
+          {
+            origin: { address: origin },
+            destination: { address: destination },
+            travelMode: 'TRANSIT'
           },
-          timeout: 5000
-        });
+          {
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Goog-Api-Key': apiKey,
+              'X-Goog-FieldMask': 'routes.duration,routes.distanceMeters'
+            },
+            timeout: 5000
+          }
+        );
 
         const data = response.data;
-        if (data.status === 'OK' && data.rows && data.rows[0] && data.rows[0].elements && data.rows[0].elements[0]) {
-          const element = data.rows[0].elements[0];
+        if (data.routes && data.routes.length > 0) {
+          const route = data.routes[0];
+          // duration comes as "1500s"
+          const durationSeconds = parseInt(route.duration) || 0;
+          const durationMins = Math.round(durationSeconds / 60);
+          const distanceKm = ((route.distanceMeters || 0) / 1000).toFixed(1);
 
-          if (element.status === 'OK') {
-            return res.status(200).json({
-              distance: element.distance.text,
-              duration: element.duration.text,
-              is_mock_data: false
-            });
-          } else {
-            console.warn(`⚠️ Google Maps returned route status: ${element.status}. Using fallback mock commute calculation.`);
-          }
+          return res.status(200).json({
+            distance: `${distanceKm} km`,
+            duration: `${durationMins} mins`,
+            is_mock_data: false
+          });
         } else {
-          console.warn(`⚠️ Unexpected Google Maps API response status: ${data.status}. Using fallback mock commute calculation.`);
+          console.warn(`⚠️ Google Maps returned no routes. Using fallback mock commute calculation.`);
         }
       } catch (apiError) {
         console.error('Google Maps API request failed:', apiError.message);
@@ -326,6 +342,161 @@ app.post('/api/scrape', async (req, res) => {
     if (browser) {
       await browser.close();
     }
+  }
+});
+
+// Scam detection endpoint
+app.post('/api/scam-detect', async (req, res) => {
+  try {
+    const { listing_text, rent_asked, neighborhood, bhk_type } = req.body;
+
+    // Validate inputs
+    if (!listing_text || rent_asked === undefined || !neighborhood || !bhk_type) {
+      return res.status(400).json({
+        error: 'Missing required parameters. Please provide listing_text, rent_asked, neighborhood, and bhk_type.'
+      });
+    }
+
+    const rentAskedNum = parseFloat(rent_asked);
+    
+    // Fetch avgRent or calculate it
+    let avgRent = null;
+    let dbError = null;
+    const isPlaceholder = !process.env.SUPABASE_URL || !process.env.SUPABASE_KEY;
+
+    if (!isPlaceholder) {
+      const { data, error } = await supabase
+        .from('neighborhood_benchmarks')
+        .select('avg_rent')
+        .eq('neighborhood', neighborhood)
+        .eq('bhk_type', bhk_type)
+        .maybeSingle();
+
+      dbError = error;
+      if (data) {
+        avgRent = parseFloat(data.avg_rent);
+      }
+    }
+
+    if (isPlaceholder || dbError || avgRent === null) {
+      const mockDb = {
+        'koramangala': { '1BHK': 15000, '2BHK': 28000, '3BHK': 40000 },
+        'indiranagar': { '1BHK': 18000, '2BHK': 32000, '3BHK': 48000 },
+        'hsr layout': { '1BHK': 13000, '2BHK': 24000, '3BHK': 36000 }
+      };
+
+      const searchKey = neighborhood.toLowerCase().trim();
+      const searchBhk = bhk_type.toUpperCase().trim();
+
+      if (mockDb[searchKey] && mockDb[searchKey][searchBhk]) {
+        avgRent = mockDb[searchKey][searchBhk];
+      } else {
+        avgRent = searchBhk.includes('1') ? 15000 : searchBhk.includes('2') ? 28000 : 40000;
+      }
+    }
+
+    const scamResult = await analyzeScamRisk(listing_text, rentAskedNum, avgRent);
+
+    return res.status(200).json(scamResult);
+
+  } catch (err) {
+    console.error('Scam detect endpoint error:', err);
+    return res.status(500).json({
+      error: 'An internal server error occurred while analyzing scam risk.'
+    });
+  }
+});
+
+// Nearby Listings Discovery endpoint
+app.post('/api/nearby-listings', async (req, res) => {
+  try {
+    const { neighborhood, bhk_type, radius_km, city = 'Bangalore' } = req.body;
+
+    if (!neighborhood || !bhk_type) {
+      return res.status(400).json({ error: 'Missing neighborhood or bhk_type parameter.' });
+    }
+
+    const radius = radius_km || 5.0;
+    const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+
+    // 1. Find nearby areas
+    const nearbyAreas = await findNearbyAreas(neighborhood, radius, apiKey);
+
+    // Log the search to Supabase
+    logNearbySearch(neighborhood, radius).catch(e => console.error(e));
+
+    // 2. Scrape/Mock listings for each area
+    const results = [];
+    const isMock = !process.env.SUPABASE_URL || !process.env.SUPABASE_KEY;
+
+    for (const area of nearbyAreas.slice(0, 3)) { // Limit to top 3 nearest areas for performance
+      let listings = [];
+      try {
+         listings = await scrapeListingsForArea(area.name, bhk_type, city);
+         
+         // Log each scraped listing
+         if (listings.length > 0) {
+            listings.forEach(listing => {
+               if (!listing.is_mock) logScrapedListing(listing).catch(e => console.error(e));
+            });
+         }
+      } catch (err) {
+         console.warn(`Scraping failed for ${area.name}, using mock data.`);
+      }
+      
+      if (listings.length === 0) {
+         listings = generateMockListings(area.name, bhk_type, 3);
+      }
+      
+      // Calculate avg rent for this area
+      const avgRent = listings.length > 0 
+        ? Math.round(listings.reduce((sum, l) => sum + l.rent_amount, 0) / listings.length)
+        : null;
+
+      results.push({
+        area_name: area.name,
+        distance_km: area.distance_km,
+        avg_rent: avgRent,
+        listings: listings
+      });
+    }
+
+    return res.status(200).json({
+      original_neighborhood: neighborhood,
+      radius_km: radius,
+      nearby_areas: results,
+      is_mock_data: isMock,
+      message: isMock ? 'Scraping is limited/unavailable. Using mock generated listings.' : undefined
+    });
+
+  } catch (err) {
+    console.error('Nearby listings endpoint error:', err);
+    return res.status(500).json({ error: 'An internal server error occurred while discovering nearby listings.' });
+  }
+});
+
+// Owner Details Scraping endpoint
+app.post('/api/owner-details', async (req, res) => {
+  try {
+    const { url } = req.body;
+    if (!url) {
+      return res.status(400).json({ error: 'URL parameter is required.' });
+    }
+
+    try {
+      new URL(url);
+    } catch (_) {
+      return res.status(400).json({ error: 'Invalid URL format.' });
+    }
+
+    // Attempt to scrape owner details
+    const ownerDetails = await scrapeOwnerDetails(url);
+
+    return res.status(200).json(ownerDetails);
+
+  } catch (err) {
+    console.error('Owner details endpoint error:', err);
+    return res.status(500).json({ error: 'An internal server error occurred while extracting owner details.' });
   }
 });
 
