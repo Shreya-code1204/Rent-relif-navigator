@@ -16,6 +16,7 @@ const BANGALORE_NEIGHBORHOODS = [
   { name: 'Jayanagar',        lat: 12.9250, lng: 77.5938 },
   { name: 'JP Nagar',         lat: 12.9063, lng: 77.5857 },
   { name: 'Electronic City',  lat: 12.8399, lng: 77.6770 },
+  { name: 'Electronics City Phase 1', lat: 12.8400, lng: 77.6770 },
   { name: 'Yelahanka',        lat: 13.1007, lng: 77.5963 },
   { name: 'Hebbal',           lat: 13.0358, lng: 77.5970 },
   { name: 'Sarjapur Road',    lat: 12.9107, lng: 77.6831 },
@@ -37,6 +38,10 @@ const BANGALORE_NEIGHBORHOODS = [
   { name: 'Yelachenahalli',   lat: 12.8830, lng: 77.5720 },
   { name: 'Kadugodi',         lat: 12.9900, lng: 77.7600 },
   { name: 'KR Puram',         lat: 13.0070, lng: 77.6960 },
+  { name: 'Electronics City Phase 2', lat: 12.8250, lng: 77.6700 }, // ~1.8km from E-City
+  { name: 'Bommasandra',      lat: 12.8160, lng: 77.6830 },         // ~2.7km from E-City
+  { name: 'Singasandra',      lat: 12.8750, lng: 77.6400 },         // ~5.5km from E-City
+  { name: 'Hosa Road',        lat: 12.8640, lng: 77.6520 },         // ~3.8km from E-City
 ];
 
 /**

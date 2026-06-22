@@ -59,10 +59,10 @@ export default function ImportPage() {
         <main className="max-w-4xl mx-auto px-6 md:px-12 pb-20 pt-12 w-full flex flex-col gap-12">
           
           <div className="text-center">
-            <h2 className="text-2xl md:text-4xl font-extrabold tracking-tight text-white mb-4">
+            <h2 className="text-2xl md:text-4xl font-extrabold tracking-tight text-blue-500 mb-4">
               Analyze Any Listing Instantly
             </h2>
-            <p className="text-slate-300 text-sm max-w-xl mx-auto">
+            <p className="text-black text-sm max-w-xl mx-auto">
               Paste a link from major property portals like 99acres, MagicBricks, or Housing.com. We'll automatically extract the details and calculate fair rent, scam risks, and commute.
             </p>
           </div>

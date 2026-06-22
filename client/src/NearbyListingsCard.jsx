@@ -129,7 +129,7 @@ export default function NearbyListingsCard({
                       <button 
                         onClick={(e) => {
                           e.stopPropagation();
-                          onViewOwner(listing.source_url);
+                          onViewOwner(listing);
                         }}
                         className="text-xs px-3 py-1.5 bg-slate-700 hover:bg-indigo-600 text-white rounded transition-colors flex items-center justify-center gap-1 shrink-0 cursor-pointer"
                       >

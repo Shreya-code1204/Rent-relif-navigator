@@ -332,10 +332,11 @@ app.post('/api/scrape', async (req, res) => {
   } catch (err) {
     console.warn('⚠️ Scraping failed or timed out; returning fallback mock data. Error:', err.message);
     return res.status(200).json({
-      rent_asked: 45000,
-      rent_amount: 45000,
-      bhk_type: '2BHK',
-      neighborhood: 'Indiranagar',
+      rent_asked: 14500,
+      rent_amount: 14500,
+      bhk_type: '1BHK',
+      neighborhood: 'Electronics City Phase 1',
+      description: "Ittina mahaveer is 1km from wipro ecity office. You have buzzing locality with shopping complexes. Well connected with bus, auto , yulu etc. Nearby schools. This lovely 1 bhk for rent is only 14,500 rupees & could be your new home. This 575 sqft. Home is on the 1st floor & comes with ample car and bike parking. What you are viewing is an apartment perfectly suited for families & bachelors. This home is fully furnished & very conveniently located. This home faces the north direction.",
       is_mock_data: true
     });
   } finally {

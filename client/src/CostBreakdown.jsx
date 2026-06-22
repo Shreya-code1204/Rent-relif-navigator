@@ -72,12 +72,12 @@ export default function CostBreakdown({ baseRent = 0, deposit = 0, brokerage = 0
                     <Cell key={`cell-${index}`} fill={entry.color} />
                   ))}
                 </Pie>
-                <Tooltip content={<CustomTooltip />} />
+                <Tooltip content={<CustomTooltip />} position={{ x: 0, y: 0 }} />
               </PieChart>
             </ResponsiveContainer>
 
             {/* Inner Text overlay */}
-            <div className="absolute flex flex-col items-center text-center">
+            <div className="absolute flex flex-col items-center text-center pointer-events-none">
               <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">True Monthly</span>
               <span className="text-xl font-extrabold text-white mt-0.5">
                 {formatCurrency(trueMonthlyCost)}

@@ -66,17 +66,12 @@ export default function ResultsPage() {
     setNeighborhood(loc);
     setCommuteOrigin(loc);
     
-    if (scrapedData.description) {
-        setListingText(scrapedData.description);
-    }
+    // Removed auto-population of listingText
 
     // Auto-trigger Rent Analysis
     triggerRentAnalysis(loc, rent, bhk);
     
-    // Auto-trigger Scam Detection if description is present
-    if (scrapedData.description) {
-        triggerScamAnalysis(scrapedData.description, loc, rent, bhk);
-    }
+    // Removed auto-trigger of Scam Detection
 
     // Auto-trigger Nearby Search
     triggerNearbySearch(loc, bhk, 5);
@@ -155,7 +150,7 @@ export default function ResultsPage() {
     triggerNearbySearch(neighborhood, bhkType, searchRadius);
   };
 
-  const handleViewOwner = async (url) => {
+  const handleViewOwner = async (listing) => {
     setOwnerDetails(null);
     setOwnerLoading(true);
     
@@ -163,8 +158,23 @@ export default function ResultsPage() {
       document.getElementById('owner-details-section')?.scrollIntoView({ behavior: 'smooth' });
     }, 100);
 
+    if (listing.is_mock || (listing.source_url && listing.source_url.includes('mock-listing'))) {
+      setTimeout(() => {
+        setOwnerDetails({
+          owner_name: listing.owner_name,
+          owner_phone: listing.owner_phone,
+          owner_email: listing.owner_email,
+          owner_type: listing.owner_type,
+          source_url: listing.source_url,
+          requires_login: false
+        });
+        setOwnerLoading(false);
+      }, 800);
+      return;
+    }
+
     try {
-      const response = await axios.post('/api/owner-details', { url });
+      const response = await axios.post('/api/owner-details', { url: listing.source_url });
       setOwnerDetails(response.data);
     } catch (err) {
       console.error(err);
@@ -209,7 +219,7 @@ export default function ResultsPage() {
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-blue-500/30 bg-blue-500/10 text-blue-400 text-xs font-semibold uppercase tracking-wider mb-3">
               <Sparkles className="w-3.5 h-3.5" /> Results Generated
             </span>
-            <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
+            <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight text-blue-500">
               Your Rental Analysis Workspace
             </h2>
             <p className="text-slate-300 text-sm mt-2 max-w-xl mx-auto">
